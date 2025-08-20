@@ -95,3 +95,33 @@ class GSplat():
         image_rgb = (255*image_rgb).astype(np.uint8)    # Convert to uint8
 
         return image_rgb
+    
+    def render_rgbd(self, camera:Cameras,T_c2w:np.ndarray) -> np.ndarray:
+        """
+        Render an RGB image from the GSplat pipeline.
+
+        Args:
+            - camera: Camera object for the pipeline.
+            - T_c2w: Transformation matrix from camera to world frame.
+
+        Returns:
+            - image_rgb: Rendered RGB image.
+
+        """
+
+        # Extract the camera to gsplat pose
+        T_c2g = self.T_w2g@T_c2w
+        P_c2g = torch.tensor(T_c2g[0:3,:]).float()
+
+        # Render rgb image from the pose
+        camera.camera_to_worlds = P_c2g[None,:3, ...]
+        with torch.no_grad():
+            image_rgb   = self.pipeline.model.get_outputs_for_camera(camera, obb_box=None)["rgb"]
+            image_depth = self.pipeline.model.get_outputs_for_camera(camera, obb_box=None)["depth"]
+
+        # Convert to output image
+        image_rgb   = image_rgb.cpu().numpy()             # Convert to numpy
+        image_depth = image_depth.cpu().numpy()
+        image_rgb   = (255*image_rgb).astype(np.uint8)    # Convert to uint8
+
+        return image_rgb, image_depth
